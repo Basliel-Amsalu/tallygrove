@@ -1,0 +1,11 @@
+{
+  "name": "tallygrove",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/domain.test.js",
+    "build": "node scripts/build.js"
+  },
+  "engines": {"node": ">=22"}
+}
