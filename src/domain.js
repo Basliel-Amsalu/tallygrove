@@ -29,10 +29,12 @@ export const moneyInput = amount => `${Math.floor(amount / 100)}.${String(amount
 export const emptyState = () => ({revision: 0, demo: false, products: [], movements: []});
 export function totals(state) {
   const products = state.products.filter(p => !p.archived);
+  const value = products.reduce((n, p) => n + p.stock * p.cost, 0);
+  if (!Number.isSafeInteger(value)) fail('The total stock value exceeds the exact-money limit.');
   return {
     lines: products.length,
     units: products.reduce((n, p) => n + p.stock, 0),
-    value: products.reduce((n, p) => n + p.stock * p.cost, 0),
+    value,
     attention: products.filter(p => p.stock <= p.reorder).length,
   };
 }
@@ -86,6 +88,7 @@ export function apply(state, command, {uuid = () => crypto.randomUUID(), now = (
     product.stock += delta;
     next.movements.push({id: id(uuid()), productId: product.id, kind, delta, unitValue, ...snapshot, note, reversalOf, at: stamp(now()), balance: product.stock});
   } else fail('Unknown ledger command.');
+  totals(next); // Guard the aggregate as well as each individual amount.
   next.revision += 1;
   return next;
 }
@@ -122,7 +125,9 @@ export function validateBackup(input) {
     return clean;
   });
   if (products.some(p => p.stock !== balances.get(p.id) || (p.archived && p.stock !== 0))) fail('Backup stock does not reconcile with its journal.');
-  return {revision: 0, demo: input.demo, products, movements};
+  const clean = {revision: 0, demo: input.demo, products, movements};
+  totals(clean);
+  return clean;
 }
 
 // Prefix formula-leading cells, then quote every field for spreadsheet-safe CSV.

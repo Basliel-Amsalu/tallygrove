@@ -83,3 +83,14 @@ test('CSV neutralizes formula cells, preserves commas and escapes quotes', () =>
   assert.ok(csv.includes('"\'=SUM(A1)"'));
   assert.ok(csv.includes('"Tea, ""green"""')); assert.ok(csv.includes('"\'@SUM(1)"'));
 });
+test('aggregate stock valuation rejects unsafe integer sums before saving', () => {
+  let s = emptyState();
+  for (let i = 0; i < 90; i++) {
+    s = step(s, {type: 'product', sku: `MAX-${i}`, name: 'Bounded value fixture', cost: 100000000, price: 100000000, reorder: 0});
+    s = step(s, {type: 'movement', productId: s.products.at(-1).id, kind: 'receive', units: 1000000});
+  }
+  assert.equal(totals(s).value, 9000000000000000);
+  s = step(s, {type: 'product', sku: 'OVER', name: 'One too many', cost: 100000000, price: 100000000, reorder: 0});
+  assert.throws(() => step(s, {type: 'movement', productId: s.products.at(-1).id, kind: 'receive', units: 1000000}), /exact-money/);
+  assert.equal(s.products.at(-1).stock, 0);
+});
